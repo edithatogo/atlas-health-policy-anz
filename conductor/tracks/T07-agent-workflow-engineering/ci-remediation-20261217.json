@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "observed_date": "2026-12-17",
+  "timezone": "Australia/Brisbane",
+  "input_head": "112a749c74948fcb12af5a3e726165574f087d71",
+  "lock_sha256": "41fa366276244ba9b03819e0ae0500a13d3e64bee5ed5096f2633e9a2b9be90f",
+  "python": "3.14.6",
+  "uv": "0.11.29",
+  "pip_audit": "2.10.1",
+  "audited_packages": 126,
+  "known_vulnerabilities": 0,
+  "skipped_packages": [],
+  "application_test_matrix": "pending-hosted",
+  "workflow_lint": "passed-actionlint-1.7.12-and-offline-pedantic-zizmor-1.13.0",
+  "context_validation": "passed"
+}
