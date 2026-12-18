@@ -21,3 +21,21 @@
 - [x] Test malformed JSON, tampered manifests, retry/state boundaries and anonymous Hub verification.
 - [x] Record surviving-versus-unrecovered implementation boundaries in current context.
 - [ ] Qualify production runtime/static/security gates and real model routes.
+
+## Source-bound coverage publication, 18 December 2026
+
+Finite engineering evidence: [Codecov publication](codecov-publication-20261218.md).
+
+- [x] Load the ordered context and reconcile existing T07 and open PR ownership.
+- [x] Verify the existing native artifact and distinguish Cobertura from JUnit.
+- [x] Add source/database/report binding and an isolated exact-artifact publisher.
+- [x] Retain the initial missing-publisher failures and real boundary-test pass.
+- [x] Complete current-candidate native coverage, parallel, benchmark, package and strict code validation.
+- [x] Validate the actual full-suite database/export and isolated two-file artifact; record local workflow/security limits.
+- [ ] Qualify all applicable protected/hosted checks at the exact PR revision.
+- [ ] Verify the receiving-main artifact, processed report and provider-issued status.
+
+The package-only scope, native 95% combined floor and model/corpus/release gates
+remain unchanged. The local complete-history secret scan timed out; online
+workflow auditing and all supported hosted gates remain required. No whole-track
+or medallion completion is asserted.
