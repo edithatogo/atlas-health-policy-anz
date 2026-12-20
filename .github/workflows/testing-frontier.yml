@@ -32,7 +32,7 @@ jobs:
           uv sync --python 3.14.6 --group test-performance --group publication --extra nlp --locked
       - name: Measure, retain correctness assertions, never update expectations
         run: uv run --no-sync python scripts/test_goblin.py benchmark
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: cpu-benchmark-receipt
@@ -62,7 +62,7 @@ jobs:
           uv sync --python 3.14.6 --group test-goblin --group publication --extra nlp --locked
       - name: Mutate only designated gate and verification modules
         run: uv run --no-sync python scripts/test_goblin.py mutation
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: targeted-mutation-receipt
@@ -96,7 +96,7 @@ jobs:
           uv sync --python 3.14.6 --group dev --group publication --extra nlp --locked
       - name: Run the same strict tests against the experimental lock
         run: uv run --no-sync python scripts/test_goblin.py routine --seed 20260906
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: prerelease-experiment-not-a-release

@@ -52,7 +52,7 @@ jobs:
           uv run --isolated --no-project --python 3.14.6 python -S -m australian_health_policy_atlas.seed_probe plan --output "$RUNNER_TEMP/atlas-probe-plan"
           echo "Plan only: nine seed entries, one frontier attempt and 1 MiB captured-body limit per entry. No capture or HF publication in this job." >> "$GITHUB_STEP_SUMMARY"
       - name: Retain the compact deterministic diagnostic plan
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: seed-probe-plan
           path: ${{ runner.temp }}/atlas-probe-plan/plan.json
@@ -90,7 +90,7 @@ jobs:
           uv run --isolated --no-project --python 3.14.6 python -S -m australian_health_policy_atlas.seed_probe run --output "$RUNNER_TEMP/atlas-seed-probe"
           echo "Diagnostic execution completed. Read run.json for captured and failed access outcomes: completion is not corpus completeness, policy absence, HF publication or Bronze qualification." >> "$GITHUB_STEP_SUMMARY"
       - name: Retain bounded diagnostic bundles temporarily, never as canonical data
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: seed-probe-captures

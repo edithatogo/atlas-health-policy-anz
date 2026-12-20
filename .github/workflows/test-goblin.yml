@@ -41,7 +41,7 @@ jobs:
         env:
           ATLAS_TEST_LANE: ${{ matrix.lane }}
         run: uv run --no-sync python scripts/test_goblin.py "$ATLAS_TEST_LANE"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: pytest-${{ matrix.lane }}-receipt
@@ -95,7 +95,7 @@ jobs:
         run: uv build
       - name: Retain the exact publication report and receipt
         id: coverage_artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: codecov-publication-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -103,7 +103,7 @@ jobs:
             ${{ runner.temp }}/atlas-codecov-export/receipt.json
           if-no-files-found: error
           retention-days: 30
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: atlas-quality-receipts
