@@ -2,7 +2,15 @@ id = "T07"
 title = "Agents, skills and workflow engineering"
 status = "active"
 created = "2026-09-03"
-updated = "2026-09-05"
+updated = "2026-12-18"
 depends_on = ["T00"]
 
 unresolved = ["production-runtime-and-static-security-qualification", "native-quality-toolchain-integration", "real-model-and-corpus-benchmark-qualification"]
+
+[codecov_publication]
+status = "candidate"
+baseline = "34d4ebaf6dbf0e97ae37151852af2c46c5780205"
+scope = "src/australian_health_policy_atlas"
+native_combined_floor_percent = 95
+evidence = "conductor/tracks/T07-agent-workflow-engineering/codecov-publication-20261218.md"
+qualification = "local-native-validated-hosted-and-provider-evidence-pending"
