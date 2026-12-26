@@ -15,29 +15,36 @@ import sys
 from dataclasses import asdict, dataclass
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Final, TypedDict, cast
+from typing import TYPE_CHECKING, Final, TypedDict, cast, override
 from urllib.parse import unquote, urljoin, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import build_opener
+
+if TYPE_CHECKING:
+    from http.client import HTTPResponse
 
 ROOT: Final = Path(__file__).resolve().parents[1]
-COLLECTION: Final = (
-    ROOT / "data" / "source-intake" / "credentialing-socp-anz-20260910"
-)
+COLLECTION: Final = ROOT / "data" / "source-intake" / "credentialing-socp-anz-20260910"
 USER_AGENT: Final = "Australian-Health-Policy-Atlas/1.0 (+source-health-check)"
 SOURCE_PAGES: Final = {
     "Medical and surgical": (
-        "https://www.schn.health.nsw.gov.au/nsw-state-scope-clinical-practice-unit/"
-        "model-scopes-surgical-and-medical",
+        (
+            "https://www.schn.health.nsw.gov.au/nsw-state-scope-clinical-practice-unit/"
+            "model-scopes-surgical-and-medical"
+        ),
         COLLECTION / "schn-medical-surgical-model-catalogue.csv",
     ),
     "Paediatric": (
-        "https://www.schn.health.nsw.gov.au/nsw-state-scope-clinical-practice-unit/"
-        "model-scopes-paediatric",
+        (
+            "https://www.schn.health.nsw.gov.au/nsw-state-scope-clinical-practice-unit/"
+            "model-scopes-paediatric"
+        ),
         COLLECTION / "schn-paediatric-model-catalogue.csv",
     ),
     "Dental": (
-        "https://www.schn.health.nsw.gov.au/nsw-state-scope-clinical-practice-unit/"
-        "model-scopes-dental",
+        (
+            "https://www.schn.health.nsw.gov.au/nsw-state-scope-clinical-practice-unit/"
+            "model-scopes-dental"
+        ),
         COLLECTION / "schn-dental-model-catalogue.csv",
     ),
 }
@@ -96,24 +103,29 @@ class LinkParser(HTMLParser):
     """Collect links and visible text without executing page scripts."""
 
     def __init__(self) -> None:
+        """Start with no active anchor or text."""
         super().__init__(convert_charrefs=True)
         self.links: list[Link] = []
         self.visible_text: list[str] = []
         self._href: str | None = None
         self._anchor_text: list[str] = []
 
+    @override
     def handle_starttag(
         self,
         tag: str,
         attrs: list[tuple[str, str | None]],
     ) -> None:
+        """Start collecting the text of a link."""
         if tag.lower() != "a":
             return
         attributes = dict(attrs)
         self._href = attributes.get("href")
         self._anchor_text = []
 
+    @override
     def handle_data(self, data: str) -> None:
+        """Retain the words of each visible text node."""
         text = " ".join(data.split())
         if not text:
             return
@@ -121,7 +133,9 @@ class LinkParser(HTMLParser):
         if self._href is not None:
             self._anchor_text.append(text)
 
+    @override
     def handle_endtag(self, tag: str) -> None:
+        """Store a completed link once."""
         if tag.lower() != "a" or self._href is None:
             return
         self.links.append(
@@ -135,44 +149,72 @@ class LinkParser(HTMLParser):
 
 
 def read_catalogue(path: Path) -> list[CatalogueRow]:
-    """Read a reviewed catalogue with complete string cells."""
+    """Read a reviewed catalogue with complete string cells.
+
+    Returns:
+        The rows in file order.
+
+    Raises:
+        ValueError: A row has extra or missing cells.
+
+    """
     rows: list[CatalogueRow] = []
     with path.open(encoding="utf-8", newline="") as stream:
         for row_number, raw in enumerate(csv.DictReader(stream), start=2):
             if None in raw or any(value is None for value in raw.values()):
                 message = f"Incomplete catalogue row {row_number}: {path}"
                 raise ValueError(message)
-            rows.append(cast("CatalogueRow", {str(key): str(value) for key, value in raw.items()}))
+            rows.append(
+                cast(
+                    "CatalogueRow", {str(key): str(value) for key, value in raw.items()}
+                )
+            )
     return rows
 
 
 def normalise(value: str) -> str:
-    """Normalise a specialty or source-link label for conservative matching."""
+    """Normalise a specialty or source-link label for conservative matching.
+
+    Returns:
+        The remaining tokens in their original order.
+
+    """
     decoded = unquote(value).replace("&", " and ")
     decoded = re.sub(r"\b(?:19|20)\d{2}\b", " ", decoded)
     decoded = re.sub(r"\bv?\d+(?:[._-]\d+)+\b", " ", decoded, flags=re.IGNORECASE)
-    tokens = re.findall(r"[a-z0-9]+", decoded.lower())
+    tokens = (match[0] for match in re.finditer(r"[a-z0-9]+", decoded.lower()))
     retained = [token for token in tokens if token not in IGNORED_WORDS]
     return " ".join(retained)
 
 
 def link_label(link: Link) -> str:
-    """Return visible anchor text plus decoded filename for matching."""
+    """Return visible anchor text plus decoded filename for matching.
+
+    Returns:
+        The anchor text and the last component of the URL path.
+
+    """
     filename = Path(urlparse(link.href).path).name
     return f"{link.text} {filename}".strip()
 
 
 def candidate_pdf_links(parser: LinkParser, page_url: str) -> list[Link]:
-    """Return unique model-scope PDF candidates from a listing page."""
+    """Return unique model-scope PDF candidates from a listing page.
+
+    Returns:
+        The first link for each distinct candidate URL.
+
+    """
     seen: set[str] = set()
     links: list[Link] = []
     for link in parser.links:
         absolute = urljoin(page_url, link.href)
-        label = normalise(link_label(link))
+        # The specialty normaliser drops the markers used for discovery.
+        label = unquote(link_label(link)).lower()
         path = urlparse(absolute).path.lower()
         if not path.endswith(".pdf"):
             continue
-        if "socp" not in label and "scope" not in label:
+        if not re.search(r"(?<![a-z0-9])(?:socp|scopes?)(?![a-z0-9])", label):
             continue
         if absolute in seen:
             continue
@@ -182,16 +224,24 @@ def candidate_pdf_links(parser: LinkParser, page_url: str) -> list[Link]:
 
 
 def fetch_html(url: str, timeout_seconds: int) -> str:
-    """Fetch one public listing page with a bounded read-only request."""
-    request = Request(
-        url,
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "text/html,application/xhtml+xml",
-        },
-        method="GET",
-    )
-    with urlopen(request, timeout=timeout_seconds) as response:  # noqa: S310
+    """Fetch one public listing page with a bounded read-only request.
+
+    Returns:
+        The listing decoded in its declared character set.
+
+    Raises:
+        ValueError: The URL is unregistered or the response is not HTML.
+
+    """
+    if url not in {page for page, _ in SOURCE_PAGES.values()}:
+        message = "Expected a registered listing URL"
+        raise ValueError(message)
+    opener = build_opener()
+    opener.addheaders = [
+        ("User-Agent", USER_AGENT),
+        ("Accept", "text/html,application/xhtml+xml"),
+    ]
+    with cast("HTTPResponse", opener.open(url, timeout=timeout_seconds)) as response:
         content_type = response.headers.get_content_type()
         if content_type not in {"text/html", "application/xhtml+xml"}:
             message = f"Unexpected content type for {url}: {content_type}"
@@ -206,7 +256,12 @@ def load_html(
     html_directory: Path | None,
     timeout_seconds: int,
 ) -> str:
-    """Load live or fixture HTML for one category."""
+    """Load live or fixture HTML for one category.
+
+    Returns:
+        The HTML for that category.
+
+    """
     if html_directory is None:
         return fetch_html(page_url, timeout_seconds)
     fixture_name = category.lower().replace(" and ", "-").replace(" ", "-") + ".html"
@@ -219,18 +274,21 @@ def match_model(
     links: list[Link],
     page_text: str,
 ) -> ModelCheck:
-    """Match one reviewed model to conservative source-page evidence."""
+    """Match one reviewed model to conservative source-page evidence.
+
+    Returns:
+        The match count and status, with a URL only for one match.
+
+    """
     specialty = normalise(row["specialty"])
     matches = [
         link
         for link in links
         if specialty
-        and (
-            specialty in normalise(link_label(link))
-            or normalise(link_label(link)) in specialty
-        )
+        and (label := normalise(link_label(link)))
+        and (specialty in label or label in specialty)
     ]
-    source_text_present = specialty in normalise(page_text)
+    source_text_present = bool(specialty) and specialty in normalise(page_text)
     expected_final = row["status"] == "Final"
     if expected_final and len(matches) == 1:
         result = "matched-final"
@@ -262,7 +320,12 @@ def check_catalogue(
     html_directory: Path | None = None,
     timeout_seconds: int = 30,
 ) -> dict[str, object]:
-    """Build a complete, deterministic source-health report."""
+    """Build a complete, deterministic source-health report.
+
+    Returns:
+        The per-page and per-model checks and their combined result.
+
+    """
     checks: list[ModelCheck] = []
     page_receipts: list[dict[str, object]] = []
     for category, (page_url, catalogue_path) in SOURCE_PAGES.items():
@@ -278,14 +341,12 @@ def check_catalogue(
         page_text = " ".join(parser.visible_text)
         rows = read_catalogue(catalogue_path)
         checks.extend(match_model(row, page_url, links, page_text) for row in rows)
-        page_receipts.append(
-            {
-                "category": category,
-                "page_url": page_url,
-                "expected_entries": len(rows),
-                "candidate_pdf_links": len(links),
-            }
-        )
+        page_receipts.append({
+            "category": category,
+            "page_url": page_url,
+            "expected_entries": len(rows),
+            "candidate_pdf_links": len(links),
+        })
 
     accepted_results = {
         "matched-final",
@@ -299,31 +360,52 @@ def check_catalogue(
         "catalogue_entries": len(checks),
         "final_entries": sum(check.expected_status == "Final" for check in checks),
         "under_review_entries": sum(
-            check.expected_status == "Under review after consultation" for check in checks
+            check.expected_status == "Under review after consultation"
+            for check in checks
         ),
         "passed": not failures,
         "failure_count": len(failures),
         "checks": [asdict(check) for check in checks],
         "evidence_ceiling": (
             "Read-only listing-page and link-health evidence at the observation time. "
-            "It does not establish document currency, local adoption, service capability, "
+            "It does not establish document currency, local adoption, "
+            "service capability, "
             "individual competence, scope or operating effectiveness."
         ),
     }
 
 
-def parse_args() -> argparse.Namespace:
-    """Parse the command line."""
+class Options(argparse.Namespace):
+    """Typed result of the argument parser."""
+
+    output: Path
+    html_directory: Path | None
+    timeout_seconds: int
+    strict: bool
+
+
+def parse_args() -> Options:
+    """Parse the command line.
+
+    Returns:
+        The selected paths, timeout and strictness.
+
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--html-directory", type=Path)
     parser.add_argument("--timeout-seconds", type=int, default=30)
     parser.add_argument("--strict", action="store_true")
-    return parser.parse_args()
+    return parser.parse_args(namespace=Options())
 
 
 def main() -> int:
-    """Run the source-health check and write its report."""
+    """Run the source-health check and write its report.
+
+    Returns:
+        One on a strict check failure, otherwise zero.
+
+    """
     args = parse_args()
     report = check_catalogue(
         html_directory=args.html_directory,
@@ -331,7 +413,11 @@ def main() -> int:
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({key: value for key, value in report.items() if key != "checks"}, indent=2))
+    print(
+        json.dumps(
+            {key: value for key, value in report.items() if key != "checks"}, indent=2
+        )
+    )
     if args.strict and report["passed"] is not True:
         return 1
     return 0

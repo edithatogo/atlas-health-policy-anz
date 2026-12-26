@@ -1,9 +1,16 @@
 from __future__ import annotations
 
+from email.message import Message
+from io import BytesIO
+
+import pytest
 from scripts.check_schn_model_catalogue import (
+    USER_AGENT,
+    CatalogueRow,
     Link,
     LinkParser,
     candidate_pdf_links,
+    fetch_html,
     match_model,
     normalise,
 )
@@ -14,7 +21,7 @@ SOURCE_PAGE = (
 )
 
 
-def model_row(*, specialty: str, status: str, model_id: str) -> dict[str, str]:
+def model_row(*, specialty: str, status: str, model_id: str) -> CatalogueRow:
     return {
         "model_id": model_id,
         "category": "Paediatric",
@@ -115,4 +122,59 @@ def test_missing_and_ambiguous_final_links_fail_closed() -> None:
 
 def test_normalisation_removes_document_noise_without_erasing_specialty() -> None:
     value = "Final Model SoCP for Obstetrics & Gynaecology v1.2 - 26 Sep 2023.pdf"
-    assert normalise(value) == "obstetrics and gynaecology 1 2 26 sep"
+    assert normalise(value) == "obstetrics and gynaecology 26 sep"
+    assert normalise("Obstetrics & Gynaecology 1 2") == "obstetrics and gynaecology 1 2"
+
+
+def test_scope_markers_are_whole_words_before_noise_removal() -> None:
+    parser = LinkParser()
+    parser.feed(
+        '<a href="/files/final.pdf">Scope of practice for Clinical Genetics</a>'
+        '<a href="/files/microscope.pdf">Other document</a>'
+        '<a href="/files/SoCP.pdf">Final model</a>'
+    )
+    links = candidate_pdf_links(parser, SOURCE_PAGE)
+    assert len(links) == 2
+    row = model_row(specialty="Clinical Genetics", status="Final", model_id="fixture")
+    result = match_model(row, SOURCE_PAGE, links, "")
+    assert result.result == "matched-final"
+    assert result.discovered_url == "https://www.schn.health.nsw.gov.au/files/final.pdf"
+
+
+def test_only_registered_catalogue_pages_are_fetched() -> None:
+    with pytest.raises(ValueError, match="registered listing"):
+        fetch_html("https://example.invalid/other", 1)
+
+
+@pytest.mark.parametrize("mime", ["text/html", "application/xhtml+xml", "text/plain"])
+def test_listing_request_and_decoding(
+    monkeypatch: pytest.MonkeyPatch, mime: str
+) -> None:
+    class Listing(BytesIO):
+        headers: Message
+
+    body = Listing("Santé".encode("latin-1"))
+    body.headers = Message()
+    body.headers["Content-Type"] = f"{mime}; charset=iso-8859-1"
+
+    class ListingOpener:
+        addheaders: list[tuple[str, str]]
+
+        def open(self, url: str, *, timeout: int) -> Listing:
+            assert url == SOURCE_PAGE
+            assert timeout == 15
+            assert dict(self.addheaders) == {
+                "User-Agent": USER_AGENT,
+                "Accept": "text/html,application/xhtml+xml",
+            }
+            return body
+
+    monkeypatch.setattr(
+        "scripts.check_schn_model_catalogue.build_opener", ListingOpener
+    )
+    if mime == "text/plain":
+        with pytest.raises(ValueError, match="Unexpected content type"):
+            fetch_html(SOURCE_PAGE, 15)
+    else:
+        assert fetch_html(SOURCE_PAGE, 15) == "Santé"
+    assert body.closed
