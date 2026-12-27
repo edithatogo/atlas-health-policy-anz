@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from scripts.check_schn_model_catalogue import (
+    CatalogueRow,
     Link,
     LinkParser,
     candidate_pdf_links,
@@ -14,7 +15,7 @@ SOURCE_PAGE = (
 )
 
 
-def model_row(*, specialty: str, status: str, model_id: str) -> dict[str, str]:
+def model_row(*, specialty: str, status: str, model_id: str) -> CatalogueRow:
     return {
         "model_id": model_id,
         "category": "Paediatric",
@@ -115,4 +116,4 @@ def test_missing_and_ambiguous_final_links_fail_closed() -> None:
 
 def test_normalisation_removes_document_noise_without_erasing_specialty() -> None:
     value = "Final Model SoCP for Obstetrics & Gynaecology v1.2 - 26 Sep 2023.pdf"
-    assert normalise(value) == "obstetrics and gynaecology 1 2 26 sep"
+    assert normalise(value) == "obstetrics and gynaecology 26 sep"

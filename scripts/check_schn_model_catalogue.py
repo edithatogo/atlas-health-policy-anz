@@ -212,11 +212,11 @@ def candidate_pdf_links(parser: LinkParser, page_url: str) -> list[Link]:
     links: list[Link] = []
     for link in parser.links:
         absolute = urljoin(page_url, link.href)
-        label = normalise(link_label(link))
+        raw_label = unquote(link_label(link)).lower()
         path = urlparse(absolute).path.lower()
         if not path.endswith(".pdf"):
             continue
-        if "socp" not in label and "scope" not in label:
+        if "socp" not in raw_label and "scope" not in raw_label:
             continue
         if absolute in seen:
             continue
