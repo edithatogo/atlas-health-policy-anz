@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from scripts.check_schn_model_catalogue import (
     Link,
     LinkParser,
@@ -8,13 +10,16 @@ from scripts.check_schn_model_catalogue import (
     normalise,
 )
 
+if TYPE_CHECKING:
+    from scripts.check_schn_model_catalogue import CatalogueRow
+
 SOURCE_PAGE = (
     "https://www.schn.health.nsw.gov.au/"
     "nsw-state-scope-clinical-practice-unit/model-scopes-paediatric"
 )
 
 
-def model_row(*, specialty: str, status: str, model_id: str) -> dict[str, str]:
+def model_row(*, specialty: str, status: str, model_id: str) -> CatalogueRow:
     return {
         "model_id": model_id,
         "category": "Paediatric",
@@ -38,6 +43,8 @@ def test_candidate_links_are_pdf_model_links_and_are_deduplicated() -> None:
             duplicate link
           </a>
           <a href="/files/unrelated-guideline.pdf">Unrelated guideline</a>
+          <a href="/files/microscope.pdf">Equipment guide</a>
+          <a href="/files/SoCP_Dental.html">Dental scope</a>
           <a href="/model-page">General Paediatrics</a>
         </body></html>
         """
@@ -113,6 +120,19 @@ def test_missing_and_ambiguous_final_links_fail_closed() -> None:
     assert ambiguous.discovered_url is None
 
 
-def test_normalisation_removes_document_noise_without_erasing_specialty() -> None:
-    value = "Final Model SoCP for Obstetrics & Gynaecology v1.2 - 26 Sep 2023.pdf"
-    assert normalise(value) == "obstetrics and gynaecology 1 2 26 sep"
+def test_scope_markers_can_appear_in_the_title_or_filename() -> None:
+    parser = LinkParser()
+    parser.feed(
+        '<a href="/files/SoCP_Dental.PDF">Dental</a>'
+        '<a href="/files/paediatric.pdf">Model Scopes</a>'
+    )
+
+    assert [link.text for link in candidate_pdf_links(parser, SOURCE_PAGE)] == [
+        "Dental",
+        "Model Scopes",
+    ]
+
+
+def test_normalisation_preserves_specialty_levels_and_removes_versions() -> None:
+    value = "Final Model SoCP for Obstetrics & Gynaecology Level 2 v1.2.pdf"
+    assert normalise(value) == "obstetrics and gynaecology level 2"
