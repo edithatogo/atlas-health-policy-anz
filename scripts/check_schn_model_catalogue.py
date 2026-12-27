@@ -15,9 +15,12 @@ import sys
 from dataclasses import asdict, dataclass
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Final, TypedDict, cast
+from typing import TYPE_CHECKING, Final, TypedDict, cast, override
 from urllib.parse import unquote, urljoin, urlparse
 from urllib.request import Request, urlopen
+
+if TYPE_CHECKING:
+    from http.client import HTTPResponse
 
 ROOT: Final = Path(__file__).resolve().parents[1]
 COLLECTION: Final = ROOT / "data" / "source-intake" / "credentialing-socp-anz-20260910"
@@ -110,6 +113,7 @@ class LinkParser(HTMLParser):
         self._href: str | None = None
         self._anchor_text: list[str] = []
 
+    @override
     def handle_starttag(
         self,
         tag: str,
@@ -122,6 +126,7 @@ class LinkParser(HTMLParser):
         self._href = attributes.get("href")
         self._anchor_text = []
 
+    @override
     def handle_data(self, data: str) -> None:
         """Collect visible page text and active anchor text."""
         text = " ".join(data.split())
@@ -131,6 +136,7 @@ class LinkParser(HTMLParser):
         if self._href is not None:
             self._anchor_text.append(text)
 
+    @override
     def handle_endtag(self, tag: str) -> None:
         """Finalise an anchor link when leaving its tag."""
         if tag.lower() != "a" or self._href is None:
@@ -179,7 +185,7 @@ def normalise(value: str) -> str:
     decoded = unquote(value).replace("&", " and ")
     decoded = re.sub(r"\b(?:19|20)\d{2}\b", " ", decoded)
     decoded = re.sub(r"\bv?\d+(?:[._-]\d+)+\b", " ", decoded, flags=re.IGNORECASE)
-    tokens = re.findall(r"[a-z0-9]+", decoded.lower())
+    tokens = cast("list[str]", re.findall(r"[a-z0-9]+", decoded.lower()))
     retained = [token for token in tokens if token not in IGNORED_WORDS]
     return " ".join(retained)
 
@@ -240,12 +246,16 @@ def fetch_html(url: str, timeout_seconds: int) -> str:
         },
         method="GET",
     )
-    with urlopen(request, timeout=timeout_seconds) as response:  # ruff: ignore[suspicious-url-open-usage]
+    with cast(
+        "HTTPResponse",
+        urlopen(request, timeout=timeout_seconds),  # ruff: ignore[suspicious-url-open-usage]
+    ) as response:
         content_type = response.headers.get_content_type()
         if content_type not in {"text/html", "application/xhtml+xml"}:
             message = f"Unexpected content type for {url}: {content_type}"
             raise ValueError(message)
-        return response.read().decode(response.headers.get_content_charset() or "utf-8")
+        charset = response.headers.get_content_charset() or "utf-8"
+        return response.read().decode(charset)
 
 
 def load_html(
@@ -376,7 +386,17 @@ def check_catalogue(
     }
 
 
-def parse_args() -> argparse.Namespace:
+@dataclass(frozen=True)
+class CliArgs:
+    """Typed command-line arguments."""
+
+    output: Path
+    html_directory: Path | None
+    timeout_seconds: int
+    strict: bool
+
+
+def parse_args() -> CliArgs:
     """Parse the command line.
 
     Returns:
@@ -388,7 +408,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--html-directory", type=Path)
     parser.add_argument("--timeout-seconds", type=int, default=30)
     parser.add_argument("--strict", action="store_true")
-    return parser.parse_args()
+    raw = parser.parse_args()
+    return CliArgs(
+        output=cast("Path", raw.output),
+        html_directory=cast("Path | None", raw.html_directory),
+        timeout_seconds=cast("int", raw.timeout_seconds),
+        strict=cast("bool", raw.strict),
+    )
 
 
 def main() -> int:
