@@ -2,17 +2,20 @@ from __future__ import annotations
 
 from email.message import Message
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 from scripts.check_schn_model_catalogue import (
     USER_AGENT,
     CatalogueRow,
+    CliArgs,
     Link,
     LinkParser,
     candidate_pdf_links,
     fetch_html,
     match_model,
     normalise,
+    parse_args,
 )
 
 SOURCE_PAGE = (
@@ -45,6 +48,8 @@ def test_candidate_links_are_pdf_model_links_and_are_deduplicated() -> None:
             duplicate link
           </a>
           <a href="/files/unrelated-guideline.pdf">Unrelated guideline</a>
+          <a href="/files/microscope.pdf">Equipment guide</a>
+          <a href="/files/SoCP_Dental.html">Dental scope</a>
           <a href="/model-page">General Paediatrics</a>
         </body></html>
         """
@@ -120,6 +125,24 @@ def test_missing_and_ambiguous_final_links_fail_closed() -> None:
     assert ambiguous.discovered_url is None
 
 
+def test_scope_markers_can_appear_in_the_title_or_filename() -> None:
+    parser = LinkParser()
+    parser.feed(
+        '<a href="/files/SoCP_Dental.PDF">Dental</a>'
+        '<a href="/files/paediatric.pdf">Model Scopes</a>'
+    )
+
+    assert [link.text for link in candidate_pdf_links(parser, SOURCE_PAGE)] == [
+        "Dental",
+        "Model Scopes",
+    ]
+
+
+def test_normalisation_preserves_specialty_levels_and_removes_versions() -> None:
+    value = "Final Model SoCP for Obstetrics & Gynaecology Level 2 v1.2.pdf"
+    assert normalise(value) == "obstetrics and gynaecology level 2"
+
+
 def test_normalisation_removes_document_noise_without_erasing_specialty() -> None:
     value = "Final Model SoCP for Obstetrics & Gynaecology v1.2 - 26 Sep 2023.pdf"
     assert normalise(value) == "obstetrics and gynaecology 26 sep"
@@ -139,6 +162,10 @@ def test_scope_markers_are_whole_words_before_noise_removal() -> None:
     result = match_model(row, SOURCE_PAGE, links, "")
     assert result.result == "matched-final"
     assert result.discovered_url == "https://www.schn.health.nsw.gov.au/files/final.pdf"
+    # A generic document has no specialty after normalisation.
+    generic = match_model(row, SOURCE_PAGE, links[1:], "")
+    assert generic.result == "missing-final-link"
+    assert generic.discovered_url is None
 
 
 def test_only_registered_catalogue_pages_are_fetched() -> None:
@@ -178,3 +205,25 @@ def test_listing_request_and_decoding(
     else:
         assert fetch_html(SOURCE_PAGE, 15) == "Santé"
     assert body.closed
+
+
+def test_catalogue_cli_preserves_default_and_offline_arguments(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    output = Path("report.json")
+    argv = ["catalogue", "--output", str(output)]
+    monkeypatch.setattr("sys.argv", argv)
+    assert parse_args() == CliArgs(output, None, 30, strict=False)
+    fixtures = Path("listings")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            *argv,
+            "--html-directory",
+            str(fixtures),
+            "--timeout-seconds",
+            "8",
+            "--strict",
+        ],
+    )
+    assert parse_args() == CliArgs(output, fixtures, 8, strict=True)

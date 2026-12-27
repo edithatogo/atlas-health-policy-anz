@@ -48,3 +48,18 @@ passed 635 tests. Separate unit, integration, property, smoke and contract
 lanes also passed. An empty offline listing rejected all 88 expected entries
 and returned a nonzero status in strict mode. Hosted and live checks remain
 separate.
+
+## Catalogue regression checks, 27 December 2026
+
+The offline replay at 0190f694 recognised both expected PDF links and
+excluded an unrelated document. A generic `SoCP.pdf` then matched a specialty
+on its own and made a genuine match ambiguous when both were present.
+Requiring a nonempty normalised label fixed both cases. The candidate retains
+the PDF filter from #45 and the typed arguments from #44.
+
+At test tree `70df8a3c012a8b0fddae059de0f6f60baa7c5687`, all 13 focused
+checks passed with sockets disabled. The routine, coverage and parallel lanes
+each passed 638 tests. Combined coverage was 97.80%. The unit, integration,
+property, smoke and contract lanes passed 607, 27, 4, 4 and 8 tests. Ruff,
+formatting, ty, basedpyright and actionlint 1.17.1 passed. The source
+catalogues, live listings and publication status remain unchanged.

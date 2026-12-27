@@ -182,7 +182,7 @@ def normalise(value: str) -> str:
     decoded = unquote(value).replace("&", " and ")
     decoded = re.sub(r"\b(?:19|20)\d{2}\b", " ", decoded)
     decoded = re.sub(r"\bv?\d+(?:[._-]\d+)+\b", " ", decoded, flags=re.IGNORECASE)
-    tokens = (match[0] for match in re.finditer(r"[a-z0-9]+", decoded.lower()))
+    tokens = cast("list[str]", re.findall(r"[a-z0-9]+", decoded.lower()))
     retained = [token for token in tokens if token not in IGNORED_WORDS]
     return " ".join(retained)
 
@@ -202,19 +202,19 @@ def candidate_pdf_links(parser: LinkParser, page_url: str) -> list[Link]:
     """Return unique model-scope PDF candidates from a listing page.
 
     Returns:
-        The first link for each distinct candidate URL.
+        Unique candidate PDF links.
 
     """
     seen: set[str] = set()
     links: list[Link] = []
     for link in parser.links:
         absolute = urljoin(page_url, link.href)
-        # The specialty normaliser drops the markers used for discovery.
-        label = unquote(link_label(link)).lower()
         path = urlparse(absolute).path.lower()
         if not path.endswith(".pdf"):
             continue
-        if not re.search(r"(?<![a-z0-9])(?:socp|scopes?)(?![a-z0-9])", label):
+        # The specialty normaliser removes these document markers.
+        label = unquote(link_label(link)).replace("_", " ")
+        if not re.search(r"\b(?:socp|scopes?)\b", label, flags=re.IGNORECASE):
             continue
         if absolute in seen:
             continue
@@ -246,7 +246,8 @@ def fetch_html(url: str, timeout_seconds: int) -> str:
         if content_type not in {"text/html", "application/xhtml+xml"}:
             message = f"Unexpected content type for {url}: {content_type}"
             raise ValueError(message)
-        return response.read().decode(response.headers.get_content_charset() or "utf-8")
+        charset = response.headers.get_content_charset() or "utf-8"
+        return response.read().decode(charset)
 
 
 def load_html(
@@ -375,8 +376,9 @@ def check_catalogue(
     }
 
 
-class Options(argparse.Namespace):
-    """Typed result of the argument parser."""
+@dataclass(frozen=True)
+class CliArgs:
+    """Typed command-line arguments."""
 
     output: Path
     html_directory: Path | None
@@ -384,11 +386,11 @@ class Options(argparse.Namespace):
     strict: bool
 
 
-def parse_args() -> Options:
+def parse_args() -> CliArgs:
     """Parse the command line.
 
     Returns:
-        The selected paths, timeout and strictness.
+        Parsed command-line arguments.
 
     """
     parser = argparse.ArgumentParser()
@@ -396,7 +398,13 @@ def parse_args() -> Options:
     parser.add_argument("--html-directory", type=Path)
     parser.add_argument("--timeout-seconds", type=int, default=30)
     parser.add_argument("--strict", action="store_true")
-    return parser.parse_args(namespace=Options())
+    raw = parser.parse_args()
+    return CliArgs(
+        output=cast("Path", raw.output),
+        html_directory=cast("Path | None", raw.html_directory),
+        timeout_seconds=cast("int", raw.timeout_seconds),
+        strict=cast("bool", raw.strict),
+    )
 
 
 def main() -> int:

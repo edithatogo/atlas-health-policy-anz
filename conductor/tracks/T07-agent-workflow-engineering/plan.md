@@ -49,3 +49,6 @@ or medallion completion is asserted.
   catalogue monitor. Test marker recognition before normalisation, ambiguous
   evidence and the approved listing pages. Leave the source catalogues and
   all evidence and release gates unchanged.
+- [x] Reconcile the typed CLI in #44 and the PDF filter in #45. Verify that
+  a document without a specialty can neither match alone nor obscure a
+  unique match. Keep hosted receipt and deployment checks open.
