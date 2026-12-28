@@ -1,17 +1,22 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from email.message import Message
+from io import BytesIO
+from pathlib import Path
 
+import pytest
 from scripts.check_schn_model_catalogue import (
+    USER_AGENT,
+    CatalogueRow,
+    CliArgs,
     Link,
     LinkParser,
     candidate_pdf_links,
+    fetch_html,
     match_model,
     normalise,
+    parse_args,
 )
-
-if TYPE_CHECKING:
-    from scripts.check_schn_model_catalogue import CatalogueRow
 
 SOURCE_PAGE = (
     "https://www.schn.health.nsw.gov.au/"
@@ -136,3 +141,89 @@ def test_scope_markers_can_appear_in_the_title_or_filename() -> None:
 def test_normalisation_preserves_specialty_levels_and_removes_versions() -> None:
     value = "Final Model SoCP for Obstetrics & Gynaecology Level 2 v1.2.pdf"
     assert normalise(value) == "obstetrics and gynaecology level 2"
+
+
+def test_normalisation_removes_document_noise_without_erasing_specialty() -> None:
+    value = "Final Model SoCP for Obstetrics & Gynaecology v1.2 - 26 Sep 2023.pdf"
+    assert normalise(value) == "obstetrics and gynaecology 26 sep"
+    assert normalise("Obstetrics & Gynaecology 1 2") == "obstetrics and gynaecology 1 2"
+
+
+def test_scope_markers_are_whole_words_before_noise_removal() -> None:
+    parser = LinkParser()
+    parser.feed(
+        '<a href="/files/final.pdf">Scope of practice for Clinical Genetics</a>'
+        '<a href="/files/microscope.pdf">Other document</a>'
+        '<a href="/files/SoCP.pdf">Final model</a>'
+    )
+    links = candidate_pdf_links(parser, SOURCE_PAGE)
+    assert len(links) == 2
+    row = model_row(specialty="Clinical Genetics", status="Final", model_id="fixture")
+    result = match_model(row, SOURCE_PAGE, links, "")
+    assert result.result == "matched-final"
+    assert result.discovered_url == "https://www.schn.health.nsw.gov.au/files/final.pdf"
+    # A generic document has no specialty after normalisation.
+    generic = match_model(row, SOURCE_PAGE, links[1:], "")
+    assert generic.result == "missing-final-link"
+    assert generic.discovered_url is None
+
+
+def test_only_registered_catalogue_pages_are_fetched() -> None:
+    with pytest.raises(ValueError, match="registered listing"):
+        fetch_html("https://example.invalid/other", 1)
+
+
+@pytest.mark.parametrize("mime", ["text/html", "application/xhtml+xml", "text/plain"])
+def test_listing_request_and_decoding(
+    monkeypatch: pytest.MonkeyPatch, mime: str
+) -> None:
+    class Listing(BytesIO):
+        headers: Message
+
+    body = Listing("Santé".encode("latin-1"))
+    body.headers = Message()
+    body.headers["Content-Type"] = f"{mime}; charset=iso-8859-1"
+
+    class ListingOpener:
+        addheaders: list[tuple[str, str]]
+
+        def open(self, url: str, *, timeout: int) -> Listing:
+            assert url == SOURCE_PAGE
+            assert timeout == 15
+            assert dict(self.addheaders) == {
+                "User-Agent": USER_AGENT,
+                "Accept": "text/html,application/xhtml+xml",
+            }
+            return body
+
+    monkeypatch.setattr(
+        "scripts.check_schn_model_catalogue.build_opener", ListingOpener
+    )
+    if mime == "text/plain":
+        with pytest.raises(ValueError, match="Unexpected content type"):
+            fetch_html(SOURCE_PAGE, 15)
+    else:
+        assert fetch_html(SOURCE_PAGE, 15) == "Santé"
+    assert body.closed
+
+
+def test_catalogue_cli_preserves_default_and_offline_arguments(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    output = Path("report.json")
+    argv = ["catalogue", "--output", str(output)]
+    monkeypatch.setattr("sys.argv", argv)
+    assert parse_args() == CliArgs(output, None, 30, strict=False)
+    fixtures = Path("listings")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            *argv,
+            "--html-directory",
+            str(fixtures),
+            "--timeout-seconds",
+            "8",
+            "--strict",
+        ],
+    )
+    assert parse_args() == CliArgs(output, fixtures, 8, strict=True)

@@ -17,7 +17,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, TypedDict, cast, override
 from urllib.parse import unquote, urljoin, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import build_opener
 
 if TYPE_CHECKING:
     from http.client import HTTPResponse
@@ -28,24 +28,21 @@ USER_AGENT: Final = "Australian-Health-Policy-Atlas/1.0 (+source-health-check)"
 SOURCE_PAGES: Final = {
     "Medical and surgical": (
         (
-            "https://www.schn.health.nsw.gov.au/"
-            "nsw-state-scope-clinical-practice-unit/"
+            "https://www.schn.health.nsw.gov.au/nsw-state-scope-clinical-practice-unit/"
             "model-scopes-surgical-and-medical"
         ),
         COLLECTION / "schn-medical-surgical-model-catalogue.csv",
     ),
     "Paediatric": (
         (
-            "https://www.schn.health.nsw.gov.au/"
-            "nsw-state-scope-clinical-practice-unit/"
+            "https://www.schn.health.nsw.gov.au/nsw-state-scope-clinical-practice-unit/"
             "model-scopes-paediatric"
         ),
         COLLECTION / "schn-paediatric-model-catalogue.csv",
     ),
     "Dental": (
         (
-            "https://www.schn.health.nsw.gov.au/"
-            "nsw-state-scope-clinical-practice-unit/"
+            "https://www.schn.health.nsw.gov.au/nsw-state-scope-clinical-practice-unit/"
             "model-scopes-dental"
         ),
         COLLECTION / "schn-dental-model-catalogue.csv",
@@ -106,7 +103,7 @@ class LinkParser(HTMLParser):
     """Collect links and visible text without executing page scripts."""
 
     def __init__(self) -> None:
-        """Initialise parser buffers."""
+        """Start with no active anchor or text."""
         super().__init__(convert_charrefs=True)
         self.links: list[Link] = []
         self.visible_text: list[str] = []
@@ -119,7 +116,7 @@ class LinkParser(HTMLParser):
         tag: str,
         attrs: list[tuple[str, str | None]],
     ) -> None:
-        """Record the target href when entering an anchor tag."""
+        """Start collecting the text of a link."""
         if tag.lower() != "a":
             return
         attributes = dict(attrs)
@@ -128,7 +125,7 @@ class LinkParser(HTMLParser):
 
     @override
     def handle_data(self, data: str) -> None:
-        """Collect visible page text and active anchor text."""
+        """Retain the words of each visible text node."""
         text = " ".join(data.split())
         if not text:
             return
@@ -138,7 +135,7 @@ class LinkParser(HTMLParser):
 
     @override
     def handle_endtag(self, tag: str) -> None:
-        """Finalise an anchor link when leaving its tag."""
+        """Store a completed link once."""
         if tag.lower() != "a" or self._href is None:
             return
         self.links.append(
@@ -155,10 +152,10 @@ def read_catalogue(path: Path) -> list[CatalogueRow]:
     """Read a reviewed catalogue with complete string cells.
 
     Returns:
-        Parsed catalogue rows.
+        The rows in file order.
 
     Raises:
-        ValueError: If any row has missing keys or empty cell values.
+        ValueError: A row has extra or missing cells.
 
     """
     rows: list[CatalogueRow] = []
@@ -179,7 +176,7 @@ def normalise(value: str) -> str:
     """Normalise a specialty or source-link label for conservative matching.
 
     Returns:
-        Space-joined normalised tokens.
+        The remaining tokens in their original order.
 
     """
     decoded = unquote(value).replace("&", " and ")
@@ -194,7 +191,7 @@ def link_label(link: Link) -> str:
     """Return visible anchor text plus decoded filename for matching.
 
     Returns:
-        Combined anchor label.
+        The anchor text and the last component of the URL path.
 
     """
     filename = Path(urlparse(link.href).path).name
@@ -230,27 +227,21 @@ def fetch_html(url: str, timeout_seconds: int) -> str:
     """Fetch one public listing page with a bounded read-only request.
 
     Returns:
-        Decoded HTML response body.
+        The listing decoded in its declared character set.
 
     Raises:
-        ValueError: If the URL scheme is unsupported or the content type is unexpected.
+        ValueError: The URL is unregistered or the response is not HTML.
 
     """
-    if urlparse(url).scheme not in {"http", "https"}:
-        message = f"Unsupported URL scheme for {url}"
+    if url not in {page for page, _ in SOURCE_PAGES.values()}:
+        message = "Expected a registered listing URL"
         raise ValueError(message)
-    request = Request(  # ruff: ignore[suspicious-url-open-usage]
-        url,
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "text/html,application/xhtml+xml",
-        },
-        method="GET",
-    )
-    with cast(
-        "HTTPResponse",
-        urlopen(request, timeout=timeout_seconds),  # ruff: ignore[suspicious-url-open-usage]
-    ) as response:
+    opener = build_opener()
+    opener.addheaders = [
+        ("User-Agent", USER_AGENT),
+        ("Accept", "text/html,application/xhtml+xml"),
+    ]
+    with cast("HTTPResponse", opener.open(url, timeout=timeout_seconds)) as response:
         content_type = response.headers.get_content_type()
         if content_type not in {"text/html", "application/xhtml+xml"}:
             message = f"Unexpected content type for {url}: {content_type}"
@@ -269,7 +260,7 @@ def load_html(
     """Load live or fixture HTML for one category.
 
     Returns:
-        HTML content for the listing page.
+        The HTML for that category.
 
     """
     if html_directory is None:
@@ -287,7 +278,7 @@ def match_model(
     """Match one reviewed model to conservative source-page evidence.
 
     Returns:
-        Match result for the model row.
+        The match count and status, with a URL only for one match.
 
     """
     specialty = normalise(row["specialty"])
@@ -295,12 +286,10 @@ def match_model(
         link
         for link in links
         if specialty
-        and (
-            specialty in normalise(link_label(link))
-            or normalise(link_label(link)) in specialty
-        )
+        and (label := normalise(link_label(link)))
+        and (specialty in label or label in specialty)
     ]
-    source_text_present = specialty in normalise(page_text)
+    source_text_present = bool(specialty) and specialty in normalise(page_text)
     expected_final = row["status"] == "Final"
     if expected_final and len(matches) == 1:
         result = "matched-final"
@@ -335,7 +324,7 @@ def check_catalogue(
     """Build a complete, deterministic source-health report.
 
     Returns:
-        Serialisable source-health report dictionary.
+        The per-page and per-model checks and their combined result.
 
     """
     checks: list[ModelCheck] = []
@@ -380,8 +369,8 @@ def check_catalogue(
         "checks": [asdict(check) for check in checks],
         "evidence_ceiling": (
             "Read-only listing-page and link-health evidence at the observation time. "
-            "It does not establish document currency, local adoption, service "
-            "capability, "
+            "It does not establish document currency, local adoption, "
+            "service capability, "
             "individual competence, scope or operating effectiveness."
         ),
     }
@@ -422,7 +411,7 @@ def main() -> int:
     """Run the source-health check and write its report.
 
     Returns:
-        Zero on success, or one if strict mode detects failures.
+        One on a strict check failure, otherwise zero.
 
     """
     args = parse_args()
