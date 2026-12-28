@@ -63,3 +63,17 @@ each passed 638 tests. Combined coverage was 97.80%. The unit, integration,
 property, smoke and contract lanes passed 607, 27, 4, 4 and 8 tests. Ruff,
 formatting, ty, basedpyright and actionlint 1.17.1 passed. The source
 catalogues, live listings and publication status remain unchanged.
+
+## Public privacy workflow, 28 December 2026
+
+The [shared review](https://github.com/edithatogo/repository-standards/pull/720)
+at `1f72dc4bb6d41109587cd962460bccbfb038b3f4` covers three historical
+Atlas records and one tracked span. The [public replay](https://github.com/edithatogo/repository-standards/blob/1f72dc4bb6d41109587cd962460bccbfb038b3f4/privacy/public-replay-20261226.md)
+records 25 files outside text coverage. Only the shared action pin and its
+isolated interpreter note change in this workflow. The project interpreter,
+profiles, full checkout and scheduled check stay in place.
+
+On top of `952ff276`, Actionlint 1.7.12 and 1.17.1 both accepted
+`.github/workflows/privacy-secrets.yml`. Python 3.14.6 passed
+`scripts/validate_context.py`. The PR checks its own range. A later full
+run must confirm the receiving history. This grants no data or release approval.
