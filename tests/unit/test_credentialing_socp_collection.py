@@ -28,7 +28,7 @@ def _load_models() -> list[dict[str, str]]:
     rows: list[dict[str, str]] = []
     for path in CATALOGUES:
         with path.open(encoding="utf-8", newline="") as stream:
-            rows.extend(cast("list[dict[str, str]]", list(csv.DictReader(stream))))
+            rows.extend(list(csv.DictReader(stream)))
     return rows
 
 

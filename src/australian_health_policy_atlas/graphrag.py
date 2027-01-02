@@ -256,7 +256,7 @@ def retrieve_graph_context(
         "derived_graph_non_authoritative",
         "path_preserving_retrieval",
         "external_semantic_seed_scores_supplied"
-        if options.get("external_seed_scores")
+        if bool(options.get("external_seed_scores"))
         else "lexical_seed_only",
     ]
     if not hits:

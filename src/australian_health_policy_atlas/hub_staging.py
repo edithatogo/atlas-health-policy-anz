@@ -139,7 +139,7 @@ class HfStore:
         if info.private is not False:
             message = "private dataset is not an allowed Atlas publication target"
             raise ValueError(message)
-        if not info.sha:
+        if not bool(info.sha):
             self.put({
                 "README.md": (
                     b"---\nlicense: other\n---\n# Australian Health Policy "

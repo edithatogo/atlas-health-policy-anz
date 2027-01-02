@@ -219,8 +219,8 @@ def _url(url: str, spec: PacketSpec) -> None:
     require_packet(
         parts.scheme == "https"
         and parts.hostname in spec.allowed_hosts
-        and not parts.username
-        and not parts.password
+        and not bool(parts.username)
+        and not bool(parts.password)
         and parts.port in {None, 443}
         and not parts.fragment
         and not any(c.isspace() or ord(c) < ASCII_SPACE for c in url),

@@ -155,7 +155,7 @@ def _run_packet(
     emit()
     if args.mode != "publish":
         return
-    if not token:
+    if not bool(token):
         item.phase = "blocked_missing_hf_token"
         emit()
         return

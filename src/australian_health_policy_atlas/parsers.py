@@ -51,9 +51,13 @@ def parse_file(
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         ): ".docx",
     }
-    hinted = Path(urlsplit(source_uri).path).suffix.lower() if source_uri else ""
+    hinted = (
+        Path(urlsplit(source_uri).path).suffix.lower()
+        if source_uri is not None and source_uri
+        else ""
+    )
     mime_suffix = types.get((media_type or "").split(";", 1)[0].lower())
-    if mime_suffix:
+    if mime_suffix is not None and mime_suffix:
         if hinted in {".pdf", ".docx"} and hinted != mime_suffix:
             message = (
                 "source URI and captured media type disagree; inspect original bytes"

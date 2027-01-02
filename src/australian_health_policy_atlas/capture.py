@@ -103,10 +103,10 @@ def validate_public_https(url: str) -> None:
 
     """
     parsed = urlparse(url)
-    if parsed.scheme != "https" or not parsed.hostname:
+    if parsed.scheme != "https" or parsed.hostname is None or not parsed.hostname:
         message = "capture only permits explicit HTTPS URLs"
         raise ValueError(message)
-    if parsed.username or parsed.password:
+    if bool(parsed.username) or bool(parsed.password):
         message = "credentials must not be embedded in source URLs"
         raise ValueError(message)
     if parsed.port not in {None, 443} or any(ord(c) < FIRST_VISIBLE_ASCII for c in url):

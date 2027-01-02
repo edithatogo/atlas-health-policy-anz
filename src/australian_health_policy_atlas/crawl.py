@@ -144,7 +144,7 @@ def check_url(url: str, hosts: tuple[str, ...]) -> None:
     invalid_location = parts.fragment or any(ord(c) < FIRST_VISIBLE_ASCII for c in url)
     if (
         parts.scheme != "https"
-        or invalid_authority
+        or bool(invalid_authority)
         or parts.port not in {None, 443}
         or invalid_location
     ):
@@ -370,7 +370,7 @@ def _discover_children(
         reason = _boundary_reason(
             url, policy, integer(target["depth"]), offset, len(targets)
         )
-        if reason:
+        if reason is not None and reason:
             boundary = {"parent": target["url"], "url": url, "reason": reason}
             if boundary not in boundaries:
                 boundaries.append(boundary)

@@ -160,7 +160,7 @@ def extract_simple_assertion_fields(text: str) -> SimpleAssertionFields:
         )
     obj = match.group("object").strip()
     timeframe = extract_timeframe(obj)
-    if timeframe:
+    if timeframe is not None and timeframe:
         obj = re.sub(
             r"\s+within\s+\d+\s+(?:minute|minutes|hour|hours|day|days|week|weeks)\b.*$",
             "",

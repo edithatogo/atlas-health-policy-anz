@@ -62,11 +62,15 @@ class PacketProgress:
             "failure_phase": self.failure_phase,
             "error_type": self.error_type,
             "observation_sha256": (
-                self.observation.get("sha256") if self.observation else None
+                self.observation.get("sha256")
+                if self.observation is not None and self.observation
+                else None
             ),
             "stage_sha256": self.stage_sha256,
             "publication_sha256": (
-                self.publication.get("sha256") if self.publication else None
+                self.publication.get("sha256")
+                if self.publication is not None and self.publication
+                else None
             ),
             "network_attempted": self.network_attempted,
             "remote_write_state": remote_state,

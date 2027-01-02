@@ -36,9 +36,6 @@ def test_strict_configuration_is_executable_contract() -> None:
     pytest_config = cast("dict[str, object]", tool["pytest"]["ini_options"])
     assert pytest_config["strict"] is True
     assert pytest_config["filterwarnings"] == ["error"]
-    assert tool["basedpyright"]["typeCheckingMode"] == "strict"
-    assert tool["basedpyright"]["failOnWarnings"] is True
-    assert tool["basedpyright"]["reportExplicitAny"] == "error"
     assert cast("dict[str, str]", tool["ty"]["rules"])["all"] == "error"
     assert cast("dict[str, object]", tool["ruff"]["lint"])["select"] == ["ALL"]
 

@@ -160,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv, namespace=Arguments())
     policies = (
         load_policies(Path(args.policies))
-        if args.policies
+        if args.policies is not None and args.policies
         else load_collection(args.collection)
     )
     if args.matrix:
@@ -179,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.request_budget <= 0:
         parser.error("positive integer request budget required")
     token = os.environ.get("HF_TOKEN")
-    if not token and not args.capture_only:
+    if (token is None or not token) and not args.capture_only:
         sys.stdout.write(
             json.dumps({
                 "status": "blocked",
@@ -191,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     hub = (
         HfStore("edithatogo/au-health-policy-atlas-bronze", token)
-        if token and not args.capture_only
+        if token is not None and token and not args.capture_only
         else None
     )
     result = run_source(
