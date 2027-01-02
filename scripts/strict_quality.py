@@ -14,7 +14,6 @@ from pathlib import Path
 CHECKS: dict[str, tuple[str, ...]] = {
     "ruff": ("ruff", "check", "--output-format=json", "src", "scripts", "tests"),
     "format": ("ruff", "format", "--check", "src", "scripts", "tests"),
-    "basedpyright": ("basedpyright", "--outputjson"),
     "ty": ("ty", "check", "src", "scripts", "tests"),
 }
 

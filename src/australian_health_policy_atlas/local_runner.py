@@ -133,13 +133,13 @@ def prepare_local_document(
     assertions = [item[1] for item in candidates]
     nlp_rows, concept_links = (
         _local_nlp(parsed.segments, assertions, options)
-        if options.get("use_spacy")
+        if bool(options.get("use_spacy"))
         else ([], {})
     )
-    if options.get("use_spacy"):
+    if bool(options.get("use_spacy")):
         _write_jsonl(output / "nlp-features.jsonl", nlp_rows)
     graph_manifest = None
-    if options.get("build_graph_projection"):
+    if bool(options.get("build_graph_projection")):
         graph = build_policy_graph(
             segments=parsed.segments, assertions=assertions, concept_links=concept_links
         )

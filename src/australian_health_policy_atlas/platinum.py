@@ -61,9 +61,13 @@ def qualify_comparability(
     reasons: list[str] = []
     if not left_valid or not right_valid:
         reasons.append("temporal_mismatch")
-    if not left_scope or not right_scope:
+    if (left_scope is None or not left_scope) or (
+        right_scope is None or not right_scope
+    ):
         reasons.append("scope_unclear")
-    if not left_authority or not right_authority:
+    if (left_authority is None or not left_authority) or (
+        right_authority is None or not right_authority
+    ):
         reasons.append("authority_unclear")
     return Comparability(not reasons, tuple(reasons))
 
@@ -99,7 +103,13 @@ def baseline_relationship(
             EvidenceState.NOT_DETERMINED,
             ("lexical_nonmatch_is_not_semantic_non_equivalence",),
         )
-    if left_modality and right_modality and left_modality != right_modality:
+    if (
+        left_modality is not None
+        and left_modality
+        and right_modality is not None
+        and right_modality
+        and left_modality != right_modality
+    ):
         return (
             "material_difference",
             EvidenceState.SUPPORTED_NEEDS_VERIFICATION,

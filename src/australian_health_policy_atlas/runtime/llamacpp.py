@@ -58,8 +58,8 @@ def require_loopback(endpoint: str) -> None:
     parsed = urlparse(endpoint)
     if (
         parsed.scheme not in {"http", "https"}
-        or parsed.username
-        or parsed.password
+        or bool(parsed.username)
+        or bool(parsed.password)
         or parsed.fragment
     ):
         message = "runtime requires HTTP(S) without credentials or fragments"

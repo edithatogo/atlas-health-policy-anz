@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 from pathlib import Path
 
@@ -39,7 +40,10 @@ def main() -> int:
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(
-        "".join(json.dumps(item.__dict__, sort_keys=True) + "\n" for item in links),
+        "".join(
+            json.dumps(dataclasses.asdict(item), sort_keys=True) + "\n"
+            for item in links
+        ),
         encoding="utf-8",
     )
     print(json.dumps({"links": len(links)}, sort_keys=True))

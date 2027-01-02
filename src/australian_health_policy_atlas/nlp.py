@@ -196,7 +196,11 @@ def analyse_with_spacy(
 
     statistical = model_name is not None
     try:
-        nlp = spacy.load(model_name) if model_name else spacy.blank("en")
+        nlp = (
+            spacy.load(model_name)
+            if model_name is not None and model_name
+            else spacy.blank("en")
+        )
     except OSError:
         return NlpAnalysis(
             engine="spacy",

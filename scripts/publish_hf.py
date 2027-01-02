@@ -30,7 +30,7 @@ def main() -> int:
     parser.add_argument("--repo-id", default="edithatogo/au-health-policy-atlas-bronze")
     args = parser.parse_args(namespace=Arguments())
     token = os.environ.get("HF_TOKEN")
-    if not token:
+    if not bool(token):
         print(
             json.dumps({"status": "blocked", "reason": "hf_write_credential_required"})
         )

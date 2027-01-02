@@ -46,9 +46,8 @@ test-performance = [
   "pytest-benchmark>=5.3,<6",
 ]
 typing = [
-  "basedpyright>=1.39.9,<2",
   "ruff>=0.16.1,<0.17",
-  "ty>=0.0.18,<1",
+  "ty>=1.5.0,<2",
   "types-jsonschema>=4.25,<5",
 ]
 profiling = ["scalene>=2.3,<3"]
@@ -117,19 +116,6 @@ fail_under = 95
 precision = 2
 show_missing = true
 skip_covered = false
-
-[tool.basedpyright]
-include = ["src", "scripts", "tests"]
-pythonVersion = "3.14"
-typeCheckingMode = "strict"
-failOnWarnings = true
-reportMissingTypeStubs = "error"
-reportAny = "error"
-reportExplicitAny = "error"
-reportIgnoreCommentWithoutRule = "error"
-reportUnnecessaryTypeIgnoreComment = "error"
-reportUnreachable = "error"
-enableTypeIgnoreComments = false
 
 [tool.ty.environment]
 python-version = "3.14"

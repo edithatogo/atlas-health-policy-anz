@@ -201,7 +201,7 @@ def _group_scope(row: Mapping[str, object]) -> None:
 
 def _official_host(url: str) -> str:
     host = urlsplit(url).hostname
-    if not host:
+    if host is None or not host:
         message = "official host required"
         raise ValueError(message)
     check_url(url, (host,))
@@ -488,7 +488,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv, namespace=Arguments())
     result: object = (
         acquisition_sources(args.sources, args.directory)
-        if args.sources
+        if args.sources is not None and args.sources
         else assert_directory_coverage(
             load_authorities(args.directory), load_contract(args.directory)
         )

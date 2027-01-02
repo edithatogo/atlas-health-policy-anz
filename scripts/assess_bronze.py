@@ -66,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--collection", choices=COLLECTIONS, default="au-v1")
     args = parser.parse_args(argv, namespace=Arguments())
     token = os.environ.get("HF_TOKEN")
-    if not token:
+    if not bool(token):
         print(
             json.dumps({
                 "status": "blocked",
